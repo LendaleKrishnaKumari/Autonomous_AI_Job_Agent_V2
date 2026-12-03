@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Job Agent Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6fa;
+            color: #202938;
+        }
+
+        header {
+            background: #172b4d;
+            color: white;
+            padding: 22px 30px;
+        }
+
+        header h1 {
+            margin: 0 0 6px;
+        }
+
+        nav {
+            background: white;
+            padding: 14px 30px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        nav a {
+            color: #254b80;
+            margin-right: 22px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        main {
+            padding: 28px 30px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(
+                auto-fit,
+                minmax(160px, 1fr)
+            );
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+
+        .card, section {
+            background: white;
+            padding: 20px;
+            border-radius: 9px;
+            box-shadow: 0 2px 7px #0000000c;
+            margin-bottom: 18px;
+        }
+
+        .card h3 {
+            margin: 0 0 12px;
+            color: #64748b;
+        }
+
+        .number {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            background: white;
+        }
+
+        th, td {
+            padding: 11px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            background: #edf2f7;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        .job-description {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.6;
+        }
+
+        .metric-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 14px;
+            margin: 16px 0;
+        }
+
+        .metric {
+            padding: 14px;
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+
+        .metric span, .metric strong { display: block; }
+        .metric span { color: #64748b; font-size: 13px; }
+        .metric strong { margin-top: 6px; font-size: 20px; }
+
+        .muted {
+            color: #64748b;
+        }
+
+        a {
+            color: #2459a6;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            margin: 0;
+        }
+
+        .explanation-category {
+            margin-top: 28px;
+        }
+
+        .explanation-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-left: 5px solid #64748b;
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 7px #0000000c;
+        }
+
+        .explanation-card.eligible {
+            border-left-color: #16a34a;
+        }
+
+        .explanation-card.manual-review {
+            border-left-color: #d97706;
+        }
+
+        .explanation-card.ineligible {
+            border-left-color: #dc2626;
+        }
+
+        .explanation-card h4 {
+            margin: 0 0 10px;
+            font-size: 17px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 5px;
+            background: #edf2f7;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .explanation-card ul {
+            padding-left: 22px;
+        }
+
+        .explanation-card li {
+            margin-bottom: 6px;
+        }
+
+        .job-meta {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .category-count {
+            color: #64748b;
+            font-weight: normal;
+            font-size: 15px;
+        }
+
+        .explanation-empty {
+            background: white;
+            padding: 18px;
+            border-radius: 8px;
+            color: #64748b;
+        }
+
+        @media(max-width: 600px) {
+            main {
+                padding: 16px;
+            }
+
+            nav {
+                padding: 14px 16px;
+            }
+
+            nav a {
+                display: inline-block;
+                margin: 5px 12px 5px 0;
+            }
+        }
+
+        :root {
+            --ink: #e8edf8;
+            --muted-ink: #9ba8c1;
+            --surface: #141d31;
+            --surface-2: #1b2740;
+            --surface-3: #202e49;
+            --line: rgba(148, 163, 184, .16);
+            --accent: #8b7cff;
+            --accent-2: #6d5dfc;
+            --good: #31c48d;
+            --warn: #f6b84b;
+            --bad: #fb7185;
+        }
+        body {
+            background: #0b1020;
+            color: var(--ink);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            line-height: 1.5;
+        }
+        header {
+            background: linear-gradient(115deg, #111a30, #182342 70%, #252653);
+            border-bottom: 1px solid var(--line);
+            padding: 24px clamp(18px, 4vw, 54px);
+        }
+        header h1 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.6px; }
+        header > div:first-of-type { color: #aab6ce; }
+        nav {
+            display: flex; flex-wrap: wrap; gap: 7px;
+            background: #10182a; border-bottom: 1px solid var(--line);
+            padding: 12px clamp(18px, 4vw, 54px);
+            position: sticky; top: 0; z-index: 10;
+        }
+        nav a {
+            color: #aab6ce; margin: 0; padding: 9px 13px;
+            border-radius: 9px; font-size: 13px; font-weight: 650;
+            transition: background .15s ease, color .15s ease;
+        }
+        nav a:hover, nav a.active {
+            color: white; background: rgba(139,124,255,.16);
+        }
+        main { max-width: 1500px; margin: 0 auto; padding: 30px clamp(16px, 3vw, 42px) 56px; }
+        main > h2 { font-size: 25px; letter-spacing: -.5px; margin: 0 0 20px; }
+        main > h3 { margin: 28px 0 13px; color: #dbe4f5; }
+        section, .card {
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: 15px; box-shadow: 0 12px 32px rgba(0,0,0,.12);
+        }
+        section { padding: 22px; margin-bottom: 20px; }
+        section h2 { margin-top: 0; font-size: 18px; }
+        .cards { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; }
+        .card { padding: 18px; margin: 0; min-height: 112px; }
+        .card h3 { color: var(--muted-ink); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin: 0 0 12px; }
+        .number { color: white; font-size: 30px; letter-spacing: -.8px; }
+        .muted, .job-meta { color: var(--muted-ink); }
+        table { background: transparent; color: var(--ink); border-collapse: separate; border-spacing: 0; }
+        th, td { border-bottom: 1px solid var(--line); padding: 13px 12px; }
+        th { background: #1b2740; color: #aebbd2; font-size: 11px; text-transform: uppercase; letter-spacing: .65px; }
+        tr:hover td { background: rgba(139,124,255,.045); }
+        td { color: #d7dfef; font-size: 13px; }
+        a { color: #a99fff; }
+        a:hover { color: white; }
+        button, input, select {
+            font: inherit;
+        }
+        button, .button {
+            border: 0; border-radius: 9px; padding: 10px 15px;
+            background: var(--accent-2); color: white; font-weight: 700;
+            cursor: pointer; text-decoration: none;
+        }
+        button:hover, .button:hover { background: #7b6aff; color: white; }
+        input, select {
+            background: #0e1729; border: 1px solid #34435f;
+            color: var(--ink); border-radius: 9px; padding: 11px 13px;
+            min-height: 42px;
+        }
+        input::placeholder { color: #71809b; }
+        .table-wrap {
+            overflow-x: auto; border: 1px solid var(--line);
+            border-radius: 12px; background: var(--surface);
+        }
+        .status {
+            background: #273451; color: #dce4f5;
+            border: 1px solid var(--line); border-radius: 999px;
+            padding: 5px 10px; font-size: 11px;
+        }
+        .explanation-card {
+            background: #17233a; border: 1px solid var(--line);
+            border-left: 4px solid #64748b; border-radius: 12px;
+            box-shadow: none;
+        }
+        .explanation-card.eligible { border-left-color: var(--good); }
+        .explanation-card.manual-review { border-left-color: var(--warn); }
+        .explanation-card.ineligible { border-left-color: var(--bad); }
+        .explanation-empty { background: #17233a; color: var(--muted-ink); border-radius: 10px; }
+        pre { color: #d7dfef; }
+        iframe { background: white; }
+        .page-intro { color: var(--muted-ink); margin-top: -13px; margin-bottom: 22px; }
+        .filter-bar {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            padding: 15px; background: var(--surface); border: 1px solid var(--line);
+            border-radius: 13px; margin: 0 0 18px;
+        }
+        .filter-bar input[type="search"] { flex: 1 1 260px; }
+        .filter-bar select { flex: 0 1 190px; }
+        .mini-stat { color: var(--muted-ink); font-size: 12px; margin-top: 6px; }
+        .run-error { color: #fda4af; }
+        details {
+            border: 1px solid var(--line); border-radius: 10px;
+            padding: 12px 14px; background: #111b2e;
+        }
+        details summary { cursor: pointer; color: #c9c2ff; font-weight: 650; }
+        .metric-strip { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 12px; margin-bottom: 20px; }
+        .metric-strip .card { min-height: 90px; }
+        .metric-strip .number { font-size: 25px; }
+        .empty-state { text-align: center; padding: 38px 16px; color: var(--muted-ink); }
+        @media(max-width: 650px) {
+            header { padding: 19px 17px; }
+            nav { position: static; padding: 9px 12px; gap: 3px; }
+            nav a { padding: 8px 9px; font-size: 12px; }
+            main { padding: 22px 13px 40px; }
+            section { padding: 16px; }
+            .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+            .number { font-size: 25px; }
+        }
+
+
+        :root { --brand:#1d4ed8; --brand-dark:#173ea8; --ink:#172033; --muted:#64748b; --line:#e2e8f0; --canvas:#f6f8fc; }
+        body { background:var(--canvas); color:var(--ink); font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+        header { background:linear-gradient(115deg,#102a63,#1d4ed8 68%,#3978ee); padding:22px 30px; box-shadow:0 8px 24px #173ea81a; }
+        header h1 { letter-spacing:-.035em; font-size:25px; }
+        nav { display:flex; flex-wrap:wrap; gap:7px; padding:12px 26px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; box-shadow:0 4px 15px #0f172a08; }
+        nav a { color:#475569; margin:0; padding:10px 13px; border-radius:9px; font-size:14px; font-weight:650; transition:.15s ease; }
+        nav a:hover, nav a.active { color:var(--brand); background:#eff6ff; }
+        main { max-width:1500px; margin:0 auto; padding:30px; }
+        h2 { letter-spacing:-.025em; font-size:26px; }
+        .card, section { border:1px solid var(--line); border-radius:14px; box-shadow:0 4px 16px #0f172a08; }
+        .card h3 { color:#64748b; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+        .number { color:#1d4ed8; font-size:30px; }
+        input,select,textarea { width:100%; padding:11px 12px; border:1px solid #cbd5e1; border-radius:9px; background:#fff; color:#172033; font:inherit; }
+        input:focus,select:focus,textarea:focus { outline:3px solid #bfdbfe; border-color:#3b82f6; }
+        button,.button { border:0; border-radius:9px; background:var(--brand); color:#fff; padding:11px 16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
+        button:hover,.button:hover { background:var(--brand-dark); color:#fff; }
+        .filter-bar { display:grid; grid-template-columns:2fr 1fr 1fr 1.2fr 1fr 1fr auto auto; gap:9px; padding:16px; background:#fff; border:1px solid var(--line); border-radius:13px; }
+        table { border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+        th { background:#f1f5f9; color:#475569; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+        td { font-size:14px; }
+        tr:hover td { background:#f8fbff; }
+        .profile-form { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+        .profile-form section { margin:0; }
+        .profile-form label { display:block; margin:13px 0; font-size:13px; color:#475569; font-weight:700; }
+        .profile-form label input,.profile-form label select,.profile-form label textarea { display:block; margin-top:7px; font-weight:400; }
+        .profile-form > button { grid-column:1/-1; justify-self:start; }
+        .page-intro { color:#64748b; }
+        @media(max-width:1050px) { .filter-bar { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+        @media(max-width:700px) { main { padding:18px 12px 34px; } header { padding:18px 14px; } nav { position:static; padding:9px; } nav a { font-size:12px; padding:8px; } .profile-form { grid-template-columns:1fr; } .filter-bar { grid-template-columns:1fr; } }
+
+
+        .flash-messages { margin-bottom: 20px; }
+        .flash-message {
+            padding: 13px 16px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            font-weight: 600;
+        }
+        .flash-message.success { color: #166534; background: #dcfce7; border-color: #86efac; }
+        .flash-message.error { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+        .flash-message.warning { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+        .flash-message.info { color: #1e40af; background: #dbeafe; border-color: #93c5fd; }
+
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Autonomous AI Job Application Agent</h1>
+    <div>Execution and monitoring dashboard</div>
+    {% if current_user.is_authenticated %}
+        <div class="muted" style="color:#dbeafe;margin-top:8px;">
+            Signed in as {{ current_user.email }} ({{ current_user.role }})
+            <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin-left:12px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Sign out</button>
+            </form>
+        </div>
+    {% endif %}
+</header>
+
+<nav>
+    <a class="{% if page == 'overview' %}active{% endif %}" href="{{ url_for('overview') }}">Overview</a>
+    <a class="{% if page == 'jobs' %}active{% endif %}" href="{{ url_for('jobs') }}">Job Explorer</a>
+    <a class="{% if page == 'profile' %}active{% endif %}" href="{{ url_for('profile') }}">My Profile & Preferences</a>
+    <a class="{% if page == 'applications' %}active{% endif %}" href="{{ url_for('applications') }}">Applications</a>
+    <a class="{% if page == 'emails' %}active{% endif %}" href="{{ url_for('emails') }}">Email Workspace</a>
+    <a class="{% if page == 'analytics' %}active{% endif %}" href="{{ url_for('analytics') }}">Analytics</a>
+    <a class="{% if page == 'activity' %}active{% endif %}" href="{{ url_for('activity') }}">Agent Activity</a>
+    {% if current_user.is_admin %}
+        <a class="{% if page == 'logs' %}active{% endif %}" href="{{ url_for('logs') }}">Logs</a>
+        <a class="{% if page == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}">Reports</a>
+    {% endif %}
+</nav>
+
+<main>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages" role="status" aria-live="polite">
+                {% for category, message in messages %}
+                    <div class="flash-message {{ category|e }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+
+
+{% if page == "overview" %}
+
+    <h2>Overview</h2>
+    <section>
+    <h2>Execution Performance</h2>
+
+    <div class="cards">
+        <div class="card">
+            <h3>Jobs Scraped Today</h3>
+            <div class="number">
+                {{ execution_metrics.jobs_scraped_today }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Jobs Scraped All Time</h3>
+            <div class="number">
+                {{ execution_metrics.jobs_scraped_all_time }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Runs Today</h3>
+            <div class="number">
+                {{ execution_metrics.runs_today }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Pipeline Success Rate</h3>
+            <div class="number">
+                {{ execution_metrics.pipeline_success_rate }}
+            </div>
+            <p class="muted">
+                Based on completed and failed runs only.
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>Completed Runs</h3>
+            <div class="number">
+                {{ execution_metrics.completed_runs }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Failed Runs</h3>
+            <div class="number">
+                {{ execution_metrics.failed_runs }}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Submitted Applications</h3>
+            <div class="number">
+                {{ execution_metrics.submitted_applications }}
+            </div>
+            <p class="muted">
+                Excludes dry-run applications.
+            </p>
+        </div>
+    </div>
+</section>
+
+    <h3>General Execution Metrics</h3>
+
+    <div class="cards">
+        {% for label, value in metrics.items() %}
+            {% if label in [
+                "jobs",
+                "applications",
+                "email_drafts",
+                "emails_sent",
+                "hr_contacts",
+                "hr_drips",
+                "runs"
+            ] %}
+            <div class="card">
+                <h3>{{ label.replace("_", " ").title() }}</h3>
+                <div class="number">{{ value }}</div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <h3>Intelligence Metrics</h3>
+
+    <div class="cards">
+        {% for label, value in metrics.items() %}
+            {% if label in [
+                "eligible_jobs",
+                "manual_review_jobs",
+                "ineligible_jobs",
+                "intelligence_analyzed",
+                "average_job_fit_score"
+            ] %}
+            <div class="card">
+                <h3>{{ label.replace("_", " ").title() }}</h3>
+                <div class="number">{{ value }}</div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <section>
+        <h2>Decision Explanations</h2>
+
+        {% if decision_explanations.generated_at %}
+            <p class="muted">
+                Latest analysis:
+                {{ decision_explanations.generated_at }}
+            </p>
+        {% endif %}
+
+        {% for key, category in decision_explanations.categories.items() %}
+
+            <div class="explanation-category">
+                <h3>
+                    {{ category.label }}
+                    <span class="category-count">
+                        ({{ category.count }})
+                    </span>
+                </h3>
+
+                {% for job in category.jobs %}
+
+                    {% if key == "eligible" %}
+                        <div class="explanation-card eligible">
+                    {% elif key == "manual_review" %}
+                        <div class="explanation-card manual-review">
+                    {% else %}
+                        <div class="explanation-card ineligible">
+                    {% endif %}
+
+                        <h4>{{ job.title }}</h4>
+
+                        <p class="job-meta">
+                            <strong>Company:</strong>
+                            {{ job.company or "Unknown company" }}
+                            |
+                            <strong>Location:</strong>
+                            {{ job.location or "Not specified" }}
+                        </p>
+
+                        <p>
+                            <strong>Status:</strong>
+                            <span class="status">
+                                {{ job.decision_explanation.status }}
+                            </span>
+                        </p>
+
+                        <p>
+                            <strong>Job Fit Score:</strong>
+                            {{ job.job_fit_score
+                                if job.job_fit_score is not none
+                                else "Not available" }}
+                        </p>
+
+                        <p>
+                            <strong>Decision Summary:</strong>
+                            {{ job.decision_explanation.summary }}
+                        </p>
+
+                        <strong>Evidence Found</strong>
+
+                        {% if job.decision_explanation.evidence_found %}
+                            <ul>
+                                {% for item in job.decision_explanation.evidence_found %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="muted">No evidence recorded.</p>
+                        {% endif %}
+
+                        <strong>Missing Evidence</strong>
+
+                        {% if job.decision_explanation.missing_evidence %}
+                            <ul>
+                                {% for item in job.decision_explanation.missing_evidence %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="muted">No missing evidence recorded.</p>
+                        {% endif %}
+
+                        <strong>Recommended Actions</strong>
+
+                        {% if job.decision_explanation.recommended_actions %}
+                            <ul>
+                                {% for item in job.decision_explanation.recommended_actions %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="muted">No recommendations recorded.</p>
+                        {% endif %}
+
+                        {% if job.intelligence_error %}
+                            <p>
+                                <strong>Analysis Error:</strong>
+                                {{ job.intelligence_error }}
+                            </p>
+                        {% endif %}
+
+                        {% if job.job_url %}
+                            <a href="{{ job.job_url }}"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                View Job
+                            </a>
+                        {% endif %}
+
+                    </div>
+
+                {% else %}
+                    <div class="explanation-empty">
+                        No jobs in this category.
+                    </div>
+                {% endfor %}
+            </div>
+
+        {% endfor %}
+    </section>
+
+    <section>
+        <h2>Latest Run</h2>
+
+        {% if latest_run %}
+            <p><strong>Run ID:</strong> {{ latest_run.id }}</p>
+            <p><strong>Status:</strong> {{ latest_run.status }}</p>
+            <p><strong>Started:</strong> {{ latest_run.started_at }}</p>
+            <p><strong>Completed:</strong> {{ latest_run.completed_at or "In progress" }}</p>
+            <p><strong>Jobs scraped:</strong> {{ latest_run.jobs_scraped }}</p>
+            <p><strong>Jobs scored:</strong> {{ latest_run.jobs_scored }}</p>
+            <p><strong>Jobs filtered:</strong> {{ latest_run.jobs_filtered }}</p>
+            <p><strong>Applications attempted:</strong> {{ latest_run.applications_attempted }}</p>
+            <p><strong>Emails sent:</strong> {{ latest_run.emails_sent }}</p>
+        {% else %}
+            <p class="muted">No execution history available.</p>
+        {% endif %}
+    </section>
+
+        <section>
+        <h2>Latest Daily HTML Report</h2>
+
+        {% if latest_report %}
+            <p class="muted">
+                Report: {{ latest_report }}
+            </p>
+
+            <div style="width: 100%; height: 650px;">
+                <iframe
+                    src="{{ url_for('open_report', filename=latest_report) }}"
+                    title="Latest Daily Report"
+                    style="width: 100%; height: 100%; border: 1px solid #ddd; border-radius: 8px;"
+                    loading="lazy">
+                </iframe>
+            </div>
+
+            <p>
+                <a
+                    href="{{ url_for('open_report', filename=latest_report) }}"
+                    target="_blank"
+                    rel="noopener noreferrer">
+                    Open full report in a new tab
+                </a>
+            </p>
+        {% else %}
+            <p class="muted">
+                No daily HTML report is available yet.
+            </p>
+        {% endif %}
+    </section>
+
+{% elif page == "jobs" %}
+
+    <h2>Job Explorer</h2>
+    <p class="page-intro">Stored Jobs · Search the shared job collection and see your own application status.</p>
+    <form class="filter-bar" method="get" action="{{ url_for('jobs') }}">
+        <input type="search" name="q" value="{{ search_term }}" placeholder="Search job title, company or location" aria-label="Search jobs">
+        <select name="status" aria-label="Filter by application status">
+            <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
+            <option value="not_applied" {% if status_filter == "not_applied" %}selected{% endif %}>Not applied</option>
+            <option value="prepared" {% if status_filter == "prepared" %}selected{% endif %}>Prepared for review</option>
+            <option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending</option>
+            <option value="manual_required" {% if status_filter == "manual_required" %}selected{% endif %}>Manual review</option>
+            <option value="dry_run" {% if status_filter == "dry_run" %}selected{% endif %}>Dry run</option>
+            <option value="applied" {% if status_filter == "applied" %}selected{% endif %}>Applied</option>
+            <option value="email_sent" {% if status_filter == "email_sent" %}selected{% endif %}>Email sent</option>
+            <option value="failed" {% if status_filter == "failed" %}selected{% endif %}>Failed</option>
+        </select>
+        <input type="search" name="location" value="{{ location_filter }}" placeholder="Location (e.g. Hyderabad, India)" aria-label="Filter by location">
+        <select name="employment_type" aria-label="Filter by employment type">
+            <option value="">All employment types</option>
+            {% for kind in employment_types %}
+                <option value="{{ kind }}" {% if employment_filter == kind %}selected{% endif %}>{{ kind }}</option>
+            {% endfor %}
+        </select>
+        <input type="number" name="min_score" min="0" max="100" step="1" value="{{ min_score_raw }}" placeholder="Minimum AI score" aria-label="Minimum AI score">
+        <select name="source" aria-label="Filter by job source">
+            <option value="">All portals</option>
+            {% for source in sources %}
+                <option value="{{ source }}" {% if source_filter == source %}selected{% endif %}>{{ source }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Apply filters</button>
+        <a class="button" href="{{ url_for('jobs') }}" style="background:#34435f;">Reset</a>
+    </form>
+    <p class="muted">{{ rows|length }} matching jobs shown (maximum 200).</p>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Company</th>
+                <th>Location</th>
+                <th>Score</th>
+                <th>Portal / Source</th>
+                <th>Application Status</th>
+                <th>Applied Date</th>
+                <th>Employment</th>
+                <th>Details</th>
+                <th>URL</th>
+            </tr>
+
+            {% for job in rows %}
+            <tr>
+                <td>{{ job.id }}</td>
+                <td>{{ job.title }}</td>
+                <td>{{ job.company or "-" }}</td>
+                <td>{{ job.location or "-" }}</td>
+                <td>
+                    {{ job.relevance_score
+                        if job.relevance_score is not none else "-" }}
+                </td>
+                <td>{{ job.source or "-" }}</td>
+                <td>
+                    {% if job.application_status == "dry_run" %}
+                        Dry Run - Not Submitted
+                    {% else %}
+                        {{ job.application_status or "Not Applied" }}
+                    {% endif %}
+                </td>
+                <td>{{ job.applied_at or "-" }}</td>
+                <td>{{ job.employment_type or "-" }}</td>
+                <td><a href="{{ url_for('job_detail', job_id=job.id) }}">View details</a></td>
+                <td>
+                    {% if job.job_url %}
+                        <a href="{{ job.job_url }}"
+                           target="_blank"
+                           rel="noopener noreferrer">Open</a>
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="11">No jobs match these filters.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+
+{% elif page == "profile" %}
+    <h2>My Candidate Profile</h2>
+    <p class="page-intro">Your resume and job preferences are private to your account.</p>
+    <form method="post" enctype="multipart/form-data" class="profile-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <section>
+            <h3>Personal details</h3>
+            <label>Full name<input name="full_name" maxlength="120" value="{{ profile.get('full_name','') }}" placeholder="Your full name"></label>
+            <label>Phone<input name="phone" maxlength="40" value="{{ profile.get('phone','') }}" placeholder="Contact number"></label>
+            <label>Skills<textarea name="skills" rows="4" placeholder="Python, SQL, Machine Learning, Flask...">{{ profile.get('skills','') }}</textarea></label>
+            <label>Upload or replace resume (PDF, max 5 MB)<input type="file" name="resume" accept="application/pdf,.pdf"></label>
+            {% if profile.get('resume_filename') %}<p class="muted">Current resume: <a href="{{ url_for('download_resume') }}">{{ profile.get('resume_filename') }}</a></p>{% else %}<p class="muted">No resume uploaded yet.</p>{% endif %}
+        </section>
+        <section>
+            <h3>Job preferences</h3>
+            <label>Preferred job roles<textarea name="preferred_roles" rows="3" placeholder="AI Engineer, Python Developer, Machine Learning Engineer">{{ profile.get('preferred_roles','') }}</textarea></label>
+            <label>Preferred locations<textarea name="preferred_locations" rows="2" placeholder="Hyderabad, Bengaluru, India, Remote">{{ profile.get('preferred_locations','') }}</textarea></label>
+            <label>Work mode<select name="work_mode">{% for v in ['Any','Remote','Hybrid','On-site'] %}<option value="{{ v }}" {% if profile.get('work_mode','Any') == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+            <label>Employment type<select name="employment_type">{% for v in ['Any','Full-time','Part-time','Contract','Internship'] %}<option value="{{ v }}" {% if profile.get('employment_type','Any') == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+            <label>Minimum AI match score<input type="number" name="minimum_score" min="0" max="100" step="1" value="{{ profile.get('minimum_score',0) }}"></label>
+        </section>
+        <button type="submit">Save profile and preferences</button>
+    </form>
+
+{% elif page == "job_detail" %}
+
+    <p><a href="{{ url_for('jobs') }}">← Back to Job Explorer</a></p>
+    <h2>{{ job.title }}</h2>
+    <p class="page-intro">{{ job.company or "Company not specified" }} · {{ job.location or "Location not specified" }}</p>
+    <section>
+        <div class="metric-strip">
+            <div class="metric"><span>AI relevance score</span><strong>{{ job.relevance_score if job.relevance_score is not none else "Not scored" }}</strong></div>
+            <div class="metric"><span>Source</span><strong>{{ job.source or "Unknown" }}</strong></div>
+            <div class="metric"><span>Current status</span><strong>{{ application.status if application else "Not prepared" }}</strong></div>
+        </div>
+        <p><strong>Employment:</strong> {{ job.employment_type or "Not specified" }}</p>
+        <p><strong>Salary:</strong> {{ job.salary or "Not specified" }}</p>
+        {% if job.job_url %}<p><a href="{{ job.job_url }}" target="_blank" rel="noopener noreferrer">Open original job listing ↗</a></p>{% endif %}
+        {% if application %}
+            <p class="status">Application already {{ application.status }}</p>
+            <p class="muted">Created {{ application.created_at }}. Preparing this record did not submit an application.</p>
+        {% else %}
+            <form method="post" action="{{ url_for('prepare_application', job_id=job.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Prepare application for review</button>
+            </form>
+            <p class="muted">This creates a personal tracking record only. It does not fill out or submit an external application.</p>
+        {% endif %}
+    </section>
+    <section>
+        <h3>Job description</h3>
+        <div class="job-description">{{ job.description or "No description was provided by the source." }}</div>
+    </section>
+    {% if score_breakdown %}
+    <section>
+        <h3>Stored AI score evidence</h3>
+        {% if score_breakdown is mapping %}
+            <dl>{% for key, value in score_breakdown.items() %}<dt>{{ key|replace("_", " ")|title }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+        {% else %}<pre>{{ score_breakdown|tojson(indent=2) }}</pre>{% endif %}
+    </section>
+    {% endif %}
+
+{% elif page == "emails" %}
+
+    <h2>Email Workspace</h2>
+    <p class="page-intro">Review personalized email drafts and their delivery status. Sending remains controlled by the configured safety settings.</p>
+    <h3>Application Email Records</h3>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Job ID</th>
+                <th>Recipient</th>
+                <th>Subject</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Draft preview</th>
+            </tr>
+
+            {% for item in application_emails %}
+            <tr>
+                <td>{{ item.id }}</td>
+                <td>{{ item.job_id or "-" }}</td>
+                <td>{{ item.recipient_email or "-" }}</td>
+                <td>{{ item.subject or "-" }}</td>
+                <td>{{ item.email_type or "-" }}</td>
+                <td>{{ item.status }}</td>
+                <td>{{ item.created_at }}</td>
+                <td><details><summary>View draft</summary><p>{{ item.body or "No body stored." }}</p></details></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="8">No application email records.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <h2>HR Follow-up Drafts</h2>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Contact ID</th>
+                <th>Job ID</th>
+                <th>Subject</th>
+                <th>Status</th>
+                <th>Created</th>
+            </tr>
+
+            {% for item in hr_emails %}
+            <tr>
+                <td>{{ item.id }}</td>
+                <td>{{ item.hr_contact_id }}</td>
+                <td>{{ item.job_id or "-" }}</td>
+                <td>{{ item.subject or "-" }}</td>
+                <td>{{ item.status }}</td>
+                <td>{{ item.created_at }}</td>
+            </tr>
+                        {% else %}
+            <tr>
+                <td colspan="6">No HR follow-up records.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+{% elif page == "applications" %}
+
+    <h2>Application Lifecycle Management</h2>
+
+    <p class="muted">
+        Track application statuses and review their status-change history.
+        This page is read-only.
+    </p>
+
+    <h2>Application Status Summary</h2>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Status</th>
+                <th>Total Applications</th>
+            </tr>
+
+            {% for item in status_counts %}
+            <tr>
+                <td>
+                    {% if item.status == "dry_run" %}
+                        Dry Run â€” Not Submitted
+                    {% else %}
+                        {{ item.status }}
+                    {% endif %}
+                </td>
+                <td>{{ item.total }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="2">No application records found.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <h2>Application Records</h2>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Job Title</th>
+                <th>Company</th>
+                <th>Status</th>
+                <th>Method</th>
+                <th>Applied At</th>
+                <th>Created At</th>
+                <th>Updated At</th>
+            </tr>
+
+            {% for item in application_rows %}
+            <tr>
+                <td>{{ item.application_id }}</td>
+                <td>{{ item.title or "Unknown Job" }}</td>
+                <td>{{ item.company or "-" }}</td>
+                <td>
+                    {% if item.status == "dry_run" %}
+                        Dry Run â€” Not Submitted
+                    {% else %}
+                        {{ item.status }}
+                    {% endif %}
+                </td>
+                <td>{{ item.application_method or "-" }}</td>
+                <td>{{ item.applied_at or "-" }}</td>
+                <td>{{ item.created_at or "-" }}</td>
+                <td>{{ item.updated_at or "-" }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="8">No application records found.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <h2>Application Status History</h2>
+
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Application ID</th>
+                <th>Job Title</th>
+                <th>Company</th>
+                <th>Previous Status</th>
+                <th>New Status</th>
+                <th>Changed At</th>
+                <th>Notes</th>
+            </tr>
+
+            {% for item in history_rows %}
+            <tr>
+                <td>{{ item.application_id }}</td>
+                <td>{{ item.title or "Unknown Job" }}</td>
+                <td>{{ item.company or "-" }}</td>
+                <td>{{ item.previous_status or "-" }}</td>
+                <td>{{ item.new_status }}</td>
+                <td>{{ item.changed_at }}</td>
+                <td>{{ item.notes or "-" }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7">No status history available.</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+
+
+{% elif page == "analytics" %}
+
+    <h2>Analytics</h2>
+    <p class="page-intro">Historical discovery, scoring and workflow activity from the agent's daily statistics.</p>
+    <div class="metric-strip">
+        <div class="card"><h3>Jobs discovered</h3><div class="number">{{ analytics_totals.jobs_scraped or 0 }}</div></div>
+        <div class="card"><h3>Jobs scored</h3><div class="number">{{ analytics_totals.jobs_scored or 0 }}</div></div>
+        <div class="card"><h3>Application attempts</h3><div class="number">{{ analytics_totals.applications_attempted or 0 }}</div></div>
+        <div class="card"><h3>Emails sent</h3><div class="number">{{ analytics_totals.emails_sent or 0 }}</div></div>
+        <div class="card"><h3>Failures</h3><div class="number">{{ analytics_totals.failures or 0 }}</div></div>
+    </div>
+    <section>
+        <h2>Daily performance</h2>
+        <div class="table-wrap">
+            <table>
+                <tr><th>Date</th><th>Discovered</th><th>Filtered</th><th>Scored</th><th>Application attempts</th><th>Emails sent</th><th>Failures</th><th>Average fit</th></tr>
+                {% for row in daily_rows %}
+                <tr>
+                    <td>{{ row.stat_date }}</td><td>{{ row.jobs_scraped or 0 }}</td>
+                    <td>{{ row.jobs_filtered or 0 }}</td><td>{{ row.jobs_scored or 0 }}</td>
+                    <td>{{ row.applications_attempted or 0 }}</td><td>{{ row.emails_sent or 0 }}</td>
+                    <td>{{ row.failures or 0 }}</td><td>{{ "%.2f"|format(row.average_job_fit_score or 0) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty-state">No daily analytics have been recorded yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </section>
+
+{% elif page == "activity" %}
+
+    <h2>Agent Activity</h2>
+    <p class="page-intro">Recent shared workflow runs. Detailed log messages remain administrator-only.</p>
+    <section>
+        <h2>Recent runs</h2>
+        <div class="table-wrap">
+            <table>
+                <tr><th>Run</th><th>Started</th><th>Completed</th><th>Status</th><th>Scraped</th><th>Scored</th><th>Filtered</th><th>Application attempts</th><th>Emails</th></tr>
+                {% for run in run_rows %}
+                <tr>
+                    <td>#{{ run.id }}</td><td>{{ run.started_at }}</td><td>{{ run.completed_at or "In progress" }}</td>
+                    <td><span class="status">{{ run.status }}</span></td>
+                    <td>{{ run.jobs_scraped or 0 }}</td><td>{{ run.jobs_scored or 0 }}</td>
+                    <td>{{ run.jobs_filtered or 0 }}</td><td>{{ run.applications_attempted or 0 }}</td><td>{{ run.emails_sent or 0 }}</td>
+                </tr>
+                {% if run.error_message %}
+                <tr><td colspan="9" class="run-error">Run error: {{ run.error_message }}</td></tr>
+                {% endif %}
+                {% else %}
+                <tr><td colspan="9" class="empty-state">No agent runs recorded yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </section>
+
+{% elif page == "logs" %}
+
+    <h2>Recent Logs</h2>
+
+    <section>
+        {% for entry in entries %}
+            <p>
+                <strong>{{ entry.timestamp }}</strong>
+                [{{ entry.level }}]
+                {{ entry.logger }} â€”
+                {{ entry.message }}
+            </p>
+        {% else %}
+            <p class="muted">No log entries found.</p>
+        {% endfor %}
+    </section>
+
+
+{% elif page == "reports" %}
+
+    <h2>Daily Reports</h2>
+
+    <section>
+        {% for report in reports %}
+            <p>
+                {{ report.date }} â€”
+                <a
+                    href="{{ url_for('open_report', filename=report.name) }}"
+                    target="_blank"
+                >
+                    View report
+                </a>
+            </p>
+        {% else %}
+            <p class="muted">No daily reports generated yet.</p>
+        {% endfor %}
+    </section>
+
+{% endif %}
+
+</main>
+
+</body>
+</html>

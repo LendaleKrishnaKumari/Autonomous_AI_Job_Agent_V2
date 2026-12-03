@@ -1,0 +1,69 @@
+
+# Virtual environment
+.venv/
+
+# Environment secrets
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Logs
+logs/
+*.log
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated reports
+data/reports/
+reports/*.html
+reports/*.json
+reports/*.csv
+
+# Browser automation
+playwright/.cache/
+
+# IDE
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Private candidate information
+candidate/resume.pdf
+
+# Local backups
+*.backup
+
+# Local backup files
+intelligence/backup_before_job_fit_correction/
+
+# Multi-user development database backups
+backups/
+
+# Multi-user private data
+data/user_resumes/
+data/backups/
+reports/users/
+
+# Additional secrets and credentials
+.env.*
+!.env.template
+*.pem
+*.key
+secrets/
+credentials/
+
+# Personal candidate profile
+candidate/profile.json

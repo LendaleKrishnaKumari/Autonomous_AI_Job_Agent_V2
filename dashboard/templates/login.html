@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | AI Job Agent</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#202938;font-family:Arial,sans-serif}
+    .wrap{max-width:430px;margin:8vh auto;padding:28px;background:#fff;border-radius:10px;box-shadow:0 2px 12px #00000012}
+    h1{font-size:24px;margin-top:0;color:#172b4d}label{display:block;margin:16px 0 6px;font-weight:bold}
+    input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:6px}
+    button{margin-top:20px;width:100%;padding:12px;border:0;border-radius:6px;background:#172b4d;color:white;font-weight:bold;cursor:pointer}
+    .msg{padding:10px;border-radius:6px;background:#fee2e2;margin:10px 0}.success{background:#dcfce7}
+    a{color:#2459a6}.muted{color:#64748b;font-size:14px}
+  </style>
+</head>
+<body><main class="wrap">
+  <h1>Sign in</h1><p class="muted">Autonomous AI Job Application Agent</p>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="msg {{ 'success' if category == 'success' else '' }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="username">
+    <label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password">
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="muted">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+</main></body></html>
