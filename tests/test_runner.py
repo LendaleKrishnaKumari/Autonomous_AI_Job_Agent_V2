@@ -163,3 +163,82 @@ def test_run_agent_respects_explicit_dry_run_value(
 
     initial_state = graph.invoke.call_args.args[0]
     assert initial_state["dry_run"] is False
+
+
+from types import SimpleNamespace
+
+
+def test_run_agent_for_user_success(mock_runner_dependencies, monkeypatch):
+    graph, report_path = mock_runner_dependencies
+
+    monkeypatch.setattr(
+        runner.auth_manager,
+        "get_user_by_id",
+        lambda user_id: SimpleNamespace(
+            id=str(user_id),
+            is_active=True,
+            is_admin=False,
+        ),
+    )
+
+    result = runner.run_agent_for_user(7)
+
+    assert result["run_id"] == 101
+    assert result["user_id"] == 7
+    assert result["dry_run"] is True
+    assert result["emails_sent"] == 0
+    assert result["run_status"] == "completed"
+
+    initial_state = graph.invoke.call_args.args[0]
+    assert initial_state["user_id"] == 7
+    assert initial_state["dry_run"] is True
+
+    runner.db_manager.start_run.assert_called_once_with(user_id=7)
+    runner.db_manager.finish_run.assert_called_once()
+
+    finish_args = runner.db_manager.finish_run.call_args.kwargs
+    assert finish_args["user_id"] == 7
+    assert finish_args["status"] == "completed"
+
+    assert report_path.exists()
+
+
+def test_run_agent_for_user_rejects_missing_user(
+    mock_runner_dependencies,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        runner.auth_manager,
+        "get_user_by_id",
+        lambda user_id: None,
+    )
+
+    with pytest.raises(PermissionError, match="missing or inactive"):
+        runner.run_agent_for_user(7)
+
+    runner.db_manager.start_run.assert_not_called()
+
+
+def test_run_agent_for_user_rejects_inactive_user(
+    mock_runner_dependencies,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        runner.auth_manager,
+        "get_user_by_id",
+        lambda user_id: SimpleNamespace(is_active=False),
+    )
+
+    with pytest.raises(PermissionError, match="missing or inactive"):
+        runner.run_agent_for_user(7)
+
+    runner.db_manager.start_run.assert_not_called()
+
+
+def test_run_agent_for_user_rejects_invalid_user_id(
+    mock_runner_dependencies,
+):
+    with pytest.raises(ValueError):
+        runner.run_agent_for_user("invalid")
+
+    runner.db_manager.start_run.assert_not_called()

@@ -1022,3 +1022,126 @@ def test_dashboard_isolates_personalized_job_scores_between_users(client):
     assert b"91.0" not in user_jobs.data
     assert b"USER_ONLY_EVIDENCE" in user_detail.data
     assert b"ADMIN_ONLY_EVIDENCE" not in user_detail.data
+
+
+def test_dashboard_analytics_isolates_runs_between_users(client):
+    admin = auth_manager.get_user_by_email("admin@example.com")
+    user = auth_manager.create_user(
+        "analytics-isolation@example.com",
+        "AnalyticsIsolationPass123!",
+    )
+
+    db_manager.execute_query(
+        """
+        INSERT INTO runs (
+            started_at, completed_at, status, jobs_scraped,
+            jobs_filtered, jobs_scored, applications_attempted,
+            emails_sent, user_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "2026-12-01 09:00:00", "2026-12-01 09:05:00",
+            "completed", 123, 100, 80, 2, 1, admin.id,
+        ),
+    )
+    db_manager.execute_query(
+        """
+        INSERT INTO runs (
+            started_at, completed_at, status, jobs_scraped,
+            jobs_filtered, jobs_scored, applications_attempted,
+            emails_sent, user_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "2026-12-02 09:00:00", "2026-12-02 09:05:00",
+            "failed", 456, 400, 300, 4, 3, user.id,
+        ),
+    )
+
+    # Admin analytics retain the existing all-user view.
+    with client.session_transaction() as session:
+        session["_user_id"] = str(admin.id)
+        session["_fresh"] = True
+
+    admin_response = client.get("/analytics")
+    assert admin_response.status_code == 200
+    assert b"579" in admin_response.data
+
+    # A standard user sees only their own run totals.
+    with client.session_transaction() as session:
+        session["_user_id"] = str(user.id)
+        session["_fresh"] = True
+
+    user_response = client.get("/analytics")
+    assert user_response.status_code == 200
+    assert b"456" in user_response.data
+    assert b"579" not in user_response.data
+    assert b"?" in user_response.data
+
+
+
+def test_run_agent_uses_authenticated_user_without_executing_real_work(
+    client, monkeypatch
+):
+    from agent import runner
+
+    started_threads = []
+    called_user_ids = []
+
+    class FakeThread:
+        def __init__(self, target, daemon=False):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            started_threads.append(self)
+
+    def fake_run_agent_for_user(user_id):
+        called_user_ids.append(user_id)
+
+    monkeypatch.setattr(dashboard_module, "Thread", FakeThread)
+    monkeypatch.setattr(
+        runner,
+        "run_agent_for_user",
+        fake_run_agent_for_user,
+    )
+
+    admin = auth_manager.get_user_by_email("admin@example.com")
+
+    response = client.post(
+        "/run-agent",
+        data={"user_id": "999"},
+    )
+
+    assert response.status_code == 302
+    assert len(started_threads) == 1
+    assert started_threads[0].daemon is True
+
+    # Execute the captured background task safely using the mocked runner.
+    started_threads[0].target()
+
+    assert called_user_ids == [int(admin.id)]
+
+
+
+def test_run_agent_prevents_duplicate_simultaneous_runs(client, monkeypatch):
+    started_threads = []
+
+    class FakeThread:
+        def __init__(self, target, daemon=False):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            started_threads.append(self)
+
+    monkeypatch.setattr(dashboard_module, "Thread", FakeThread)
+
+    first_response = client.post("/run-agent")
+    second_response = client.post("/run-agent")
+
+    assert first_response.status_code == 302
+    assert second_response.status_code == 302
+    assert len(started_threads) == 1

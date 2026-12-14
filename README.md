@@ -60,15 +60,17 @@ The application follows a modular, node-based workflow.
 ### Agent Workflow
 
 1. Load previous execution memory.
-2. Collect job listings from supported portals.
-3. Pre-filter incomplete, irrelevant, senior-level, and duplicate jobs.
-4. Score jobs using the AI scoring engine.
-5. Apply match-score and experience filters.
-6. Classify application routes and prepare supported application pages for review.
-7. Generate personalized application email drafts.
-8. Generate HR follow-up drafts.
-9. Save execution memory.
-10. Generate reports.
+2. Load the candidate profile and preferences.
+3. Collect job listings from supported portals.
+4. Pre-filter incomplete, irrelevant, senior-level, and duplicate jobs.
+5. Route conditionally: continue to scoring when eligible jobs exist, or skip scoring when none remain.
+6. Score jobs using the configured scoring engine.
+7. Apply match-score and experience filters.
+8. Classify application routes and prepare supported application pages for review.
+9. Generate application and HR outreach drafts where prerequisites are met.
+10. Save execution memory and generate reports.
+
+When pre-filtering produces no eligible jobs, the graph skips scoring and application preparation and proceeds to the HR follow-up, memory, and reporting stages.
 
 ### Architecture Flow
 
@@ -107,6 +109,7 @@ The project supports multiple job collection strategies:
 - RemoteOK
 - Arbeitnow
 - Remotive
+- Youth4work
 
 These scrapers consume publicly accessible job APIs and normalize the retrieved listings.
 
@@ -128,8 +131,9 @@ These scrapers consume publicly accessible job APIs and normalize the retrieved 
 - Job records are normalized into a common structure.
 - Duplicate listings are removed using job hashes or URLs.
 
-**Validation:** All five scraper implementations have been tested:
+**Validation:** The project includes six scraper implementations:
 - RemoteOK, Arbeitnow, and Remotive using their public JSON APIs.
+- Youth4work using its public job-search API.
 - Static HTML scraping using Requests and BeautifulSoup4.
 - JavaScript-rendered scraping using Playwright.
 
@@ -334,7 +338,7 @@ python -m pytest tests/test_job_filter.py -v
 
 The latest full test run reported by the project owner completed with:
 
-**730 passed, 0 failed** (December 2, 2026).
+**762 passed, 0 failed** (latest verified full-suite run, December 3, 2026).
 
 The test suite includes unit tests, integration tests,
 scraper tests, intelligence module tests, authentication and
@@ -453,9 +457,11 @@ Always test using dry-run mode before enabling any external action.
 
 
 
-## 19. Live Deployment
+## 19. Legacy Deployment Reference
 
-The Flask monitoring dashboard is publicly deployed using Render.
+**Important for Workspace V2:** The Render and Supabase details in this section describe the previously deployed environment. The current Workspace V2 working copy has not been deployed and has no Git remote configured. Do not treat the legacy hosted dashboard or database as the live deployment of this V2 workspace.
+
+The earlier Flask monitoring dashboard was deployed using Render.
 
 ### Live Application
 
@@ -492,9 +498,9 @@ Start Command: `gunicorn dashboard.app:app --workers 1 --threads 2 --timeout 120
 - The hosted dashboard uses a separate database from the local development environment.
 - The complete job-processing workflow remains in the local development environment.
 
-## 20. Database Backup and Restoration
+## 20. Legacy Database Backup and Restoration
 
-The project uses Supabase Storage to maintain persistent SQLite database backups for the hosted Render deployment.
+This section documents the Supabase backup and restoration setup for the earlier Render deployment. It is not an instruction to upload or restore the current Workspace V2 database. Do not run these commands against V2 unless its deployment and database migration plan has been explicitly approved.
 
 ### Backup Architecture
 

@@ -31,58 +31,120 @@ class ArbeitnowScraper(BaseScraper):
         }
 
     def _scrape_raw(self):
-        """Fetch job listings from Arbeitnow."""
+        """Fetch a bounded number of pages from Arbeitnow."""
 
-        logger.info("Fetching jobs from Arbeitnow API")
+        from config import settings
 
-        try:
-            response = requests.get(
-                self.API_URL,
-                headers=self.headers,
-                params={"page": 1},
-                timeout=20,
-            )
+        max_pages = settings.ARBEITNOW_MAX_PAGES
+        logger.info(
+            "Fetching jobs from Arbeitnow API (maximum %d pages)",
+            max_pages,
+        )
 
-            response.raise_for_status()
+        all_jobs = []
+        seen_jobs = set()
 
-            data = response.json()
+        for page in range(1, max_pages + 1):
+            try:
+                response = requests.get(
+                    self.API_URL,
+                    headers=self.headers,
+                    params={"page": page},
+                    timeout=20,
+                )
+                response.raise_for_status()
+                data = response.json()
 
-            if not isinstance(data, dict):
-                raise ValueError(
-                    "Unexpected Arbeitnow API response format"
+                if not isinstance(data, dict):
+                    raise ValueError(
+                        "Unexpected Arbeitnow API response format"
+                    )
+
+                raw_jobs = data.get("data", [])
+                if not isinstance(raw_jobs, list):
+                    raise ValueError(
+                        "Arbeitnow jobs field is not a list"
+                    )
+
+                if not raw_jobs:
+                    logger.info(
+                        "Arbeitnow page %d is empty; stopping pagination",
+                        page,
+                    )
+                    break
+
+                for job in raw_jobs:
+                    if not isinstance(job, dict):
+                        continue
+
+                    identity = (
+                        job.get("url")
+                        or job.get("slug")
+                    )
+
+                    if identity:
+                        identity = str(identity).strip()
+                        if identity in seen_jobs:
+                            continue
+                        seen_jobs.add(identity)
+
+                    all_jobs.append(job)
+
+                logger.info(
+                    "Arbeitnow page %d returned %d listings",
+                    page,
+                    len(raw_jobs),
                 )
 
-            raw_jobs = data.get("data", [])
+                links = data.get("links")
+                meta = data.get("meta")
 
-            if not isinstance(raw_jobs, list):
-                raise ValueError(
-                    "Arbeitnow jobs field is not a list"
+                has_next = None
+                if isinstance(links, dict) and "next" in links:
+                    has_next = bool(links.get("next"))
+                elif isinstance(meta, dict):
+                    current_page = meta.get("current_page")
+                    last_page = meta.get("last_page")
+                    if current_page is not None and last_page is not None:
+                        try:
+                            has_next = int(current_page) < int(last_page)
+                        except (TypeError, ValueError):
+                            has_next = None
+
+                # Older/minimal responses may omit pagination metadata.
+                # Stop safely rather than guessing that more pages exist.
+                if has_next is not True:
+                    break
+
+            except requests.exceptions.Timeout:
+                logger.error(
+                    "Arbeitnow page %d timed out; retaining earlier results",
+                    page,
                 )
+                break
 
-            logger.info(
-                "Arbeitnow returned %d raw listings",
-                len(raw_jobs),
-            )
+            except requests.exceptions.RequestException as error:
+                logger.error(
+                    "Arbeitnow page %d request failed: %s; retaining earlier results",
+                    page,
+                    error,
+                )
+                break
 
-            return raw_jobs
+            except ValueError as error:
+                logger.error(
+                    "Arbeitnow page %d response parsing failed: %s",
+                    page,
+                    error,
+                )
+                break
 
-        except requests.exceptions.Timeout:
-            logger.error("Arbeitnow API request timed out")
-            return []
-
-        except requests.exceptions.RequestException as error:
-            logger.error(
-                "Arbeitnow API request failed: %s",
-                error,
-            )
-            return []
-
-        except ValueError as error:
-            logger.error(
-                "Arbeitnow response parsing failed: %s",
-                error,
-            )
-            return []
+        logger.info(
+            "Arbeitnow returned %d unique raw listings across %d page(s)",
+            len(all_jobs),
+            page if all_jobs else 0,
+        )
+        return all_jobs
 
     @staticmethod
     def clean_description(value):

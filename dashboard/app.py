@@ -2,6 +2,8 @@ import json
 import logging
 from pathlib import Path
 
+import threading
+from threading import Thread
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, url_for
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
@@ -14,6 +16,8 @@ from werkzeug.utils import secure_filename
 from config import settings
 from database import db_manager
 from database import auth_manager
+from intelligence.hr_contact_discovery import discover_hr_candidates
+from intelligence.hr_contact_manager import verify_contact, sync_verified_contacts
 from datetime import datetime
 
 import os
@@ -25,7 +29,10 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REPORT_DIRECTORY = PROJECT_ROOT / "reports"
-
+# Prevent duplicate simultaneous user-triggered runs
+# within this Flask process.
+_ACTIVE_USER_RUNS = set()
+_ACTIVE_USER_RUNS_LOCK = threading.Lock()
 
 def restore_database_on_startup():
     """
@@ -473,6 +480,49 @@ def get_recent_logs(limit=100):
 
     return entries
 
+@app.route("/run-agent", methods=["POST"])
+@login_required
+def start_user_agent_run():
+    user_id = int(current_user.id)
+
+    with _ACTIVE_USER_RUNS_LOCK:
+        if user_id in _ACTIVE_USER_RUNS:
+            flash("An agent run is already in progress for your account.", "warning")
+            return redirect(url_for("overview"))
+
+        _ACTIVE_USER_RUNS.add(user_id)
+
+    def execute_run():
+        try:
+            from agent.runner import run_agent_for_user
+
+            with app.app_context():
+                run_agent_for_user(user_id)
+        except Exception:
+            logger.exception(
+                "User-triggered agent run failed for user_id=%s",
+                user_id,
+            )
+        finally:
+            with _ACTIVE_USER_RUNS_LOCK:
+                _ACTIVE_USER_RUNS.discard(user_id)
+
+    try:
+        worker = Thread(target=execute_run, daemon=True)
+        worker.start()
+    except Exception:
+        with _ACTIVE_USER_RUNS_LOCK:
+            _ACTIVE_USER_RUNS.discard(user_id)
+        logger.exception("Could not start agent run for user_id=%s", user_id)
+        flash("Could not start the agent. Please try again.", "danger")
+        return redirect(url_for("overview"))
+
+    flash(
+        "Your agent run has started in dry-run mode. "
+        "No applications or emails will be submitted or sent.",
+        "success",
+    )
+    return redirect(url_for("overview"))
 
 @app.route("/")
 @login_required
@@ -830,6 +880,20 @@ def download_resume():
 @login_required
 def emails():
     db_manager.init_db()
+    contacts_scoped, contacts_user_id = _personal_scope("contacts")
+    contacts_where = "WHERE user_id = ?" if contacts_scoped else ""
+    contacts_params = (contacts_user_id,) if contacts_scoped else ()
+
+    sender_contacts = db_manager.fetch_all(
+        f"""
+        SELECT id, name, email, company, role, source, verified, created_at
+        FROM contacts
+        {contacts_where}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 200
+        """,
+        contacts_params,
+    )
 
     emails_scoped, user_id = _personal_scope("emails")
     email_where = "WHERE user_id = ?" if emails_scoped else ""
@@ -863,6 +927,7 @@ def emails():
             dict(row) for row in application_emails
         ],
         hr_emails=[dict(row) for row in hr_emails],
+        sender_contacts=[dict(row) for row in sender_contacts],
     )
 
 
@@ -942,32 +1007,186 @@ def applications():
         history_rows=[dict(row) for row in history_rows],
     )
 
+@app.route("/hr-contacts")
+@login_required
+def hr_contacts():
+    """Display HR contacts belonging to the signed-in user."""
+    db_manager.init_db()
+
+    scoped, user_id = _personal_scope("hr_contacts")
+    owner_where = "WHERE user_id = ?" if scoped else ""
+    owner_params = (user_id,) if scoped else ()
+
+    rows = db_manager.fetch_all(
+        f"""
+        SELECT id, email, company, name, role, source, verified, created_at
+        FROM hr_contacts
+        {owner_where}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 200
+        """,
+        owner_params,
+    )
+
+    return render_template(
+        "dashboard.html",
+        page="hr_contacts",
+        hr_contacts=[dict(row) for row in rows],
+    )
+
+@app.route("/hr-contacts/discover", methods=["POST"])
+@login_required
+def discover_hr_contacts():
+    """Discover and register potential HR contacts for the current user."""
+    db_manager.init_db()
+
+    scoped, user_id = _personal_scope("hr_contacts")
+
+    company = request.form.get("company", "").strip()
+    domain = request.form.get("domain", "").strip()
+
+    if not company or not domain:
+        flash("Company name and domain are required.", "error")
+        return redirect(url_for("hr_contacts"))
+
+    try:
+        result = discover_hr_candidates(
+            company=company,
+            domain=domain,
+            user_id=user_id,
+        )
+
+        if not result.get("success"):
+            flash(
+                result.get("reason") or "HR contact discovery could not be completed.",
+                "error",
+            )
+        else:
+            registered = result.get("registered", [])
+            flash(
+                f"Discovery completed. {len(registered)} candidate(s) processed. "
+                "All discovered contacts remain unverified.",
+                "success",
+            )
+
+            if result.get("warning"):
+                flash(result["warning"], "warning")
+
+    except Exception:
+        logger.exception(
+            "HR contact discovery failed for user %s",
+            current_user.id,
+        )
+        flash("An unexpected error occurred during HR contact discovery.", "error")
+
+    return redirect(url_for("hr_contacts"))
+
+@app.route("/hr-contacts/<int:contact_id>/verify", methods=["POST"])
+@login_required
+def verify_hr_contact(contact_id):
+    """Verify an HR contact owned by the signed-in user."""
+    db_manager.init_db()
+
+    scoped, user_id = _personal_scope("hr_contacts")
+
+    try:
+        result = verify_contact(
+            contact_id=contact_id,
+            user_id=user_id,
+        )
+
+        if result.get("success"):
+            flash("HR contact verified successfully.", "success")
+        else:
+            flash(
+                result.get("reason") or "Contact verification failed.",
+                "error",
+            )
+
+    except Exception:
+        logger.exception(
+            "HR contact verification failed for user %s",
+            current_user.id,
+        )
+        flash("An unexpected error occurred while verifying the contact.", "error")
+
+    return redirect(url_for("hr_contacts"))
+
+@app.route("/hr-contacts/sync", methods=["POST"])
+@login_required
+def sync_hr_contacts():
+    """Sync verified HR contacts into the user's sender contact list."""
+    db_manager.init_db()
+
+    _personal_scope("hr_contacts")
+    user_id = int(current_user.id)
+    _personal_scope("contacts")
+
+    try:
+        result = sync_verified_contacts(user_id=user_id)
+        found = result.get("verified_contacts_found", 0)
+        synced = result.get("new_contacts_synced", 0)
+
+        flash(
+            f"Sync completed. Verified contacts found: {found}; "
+            f"new contacts added: {synced}.",
+            "success",
+        )
+
+    except Exception:
+        logger.exception("HR contact sync failed for user %s", current_user.id)
+        flash("An unexpected error occurred while syncing HR contacts.", "error")
+
+    return redirect(url_for("hr_contacts"))
+
 @app.route("/analytics")
 @login_required
 def analytics():
-    """Show historical daily job discovery and execution statistics."""
+    """Show analytics aggregated from runs visible to the signed-in user."""
     db_manager.init_db()
+
+    if current_user.is_admin:
+        run_scope = ""
+        params = ()
+    else:
+        if not _has_owner_column("runs"):
+            abort(503, description="Run ownership migration is required.")
+        run_scope = "WHERE user_id = ?"
+        params = (int(current_user.id),)
+
     daily_rows = db_manager.fetch_all(
-        """
-        SELECT stat_date, jobs_scraped, jobs_filtered, jobs_scored,
-               applications_attempted, emails_sent, failures,
-               eligible_jobs, manual_review_jobs, ineligible_jobs,
-               average_job_fit_score
-        FROM daily_stats
+        f"""
+        SELECT date(started_at) AS stat_date,
+               COALESCE(SUM(jobs_scraped), 0) AS jobs_scraped,
+               COALESCE(SUM(jobs_filtered), 0) AS jobs_filtered,
+               COALESCE(SUM(jobs_scored), 0) AS jobs_scored,
+               COALESCE(SUM(applications_attempted), 0) AS applications_attempted,
+               COALESCE(SUM(emails_sent), 0) AS emails_sent,
+               SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failures,
+               NULL AS average_job_fit_score
+        FROM runs
+        {run_scope}
+        GROUP BY date(started_at)
         ORDER BY stat_date DESC
         LIMIT 30
-        """
+        """,
+        params,
     )
+
     totals = db_manager.fetch_one(
-        """
+        f"""
         SELECT COALESCE(SUM(jobs_scraped), 0) AS jobs_scraped,
                COALESCE(SUM(jobs_scored), 0) AS jobs_scored,
                COALESCE(SUM(applications_attempted), 0) AS applications_attempted,
                COALESCE(SUM(emails_sent), 0) AS emails_sent,
-               COALESCE(SUM(failures), 0) AS failures
-        FROM daily_stats
-        """
+               COALESCE(SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END), 0)
+                   AS failures
+        FROM runs
+        {run_scope}
+        """,
+        params,
     )
+
     return render_template(
         "dashboard.html",
         page="analytics",
@@ -1050,33 +1269,31 @@ def reports():
     )
 
 
+
 @app.route("/reports/<path:filename>")
-@admin_required
+@login_required
 def open_report(filename):
-    """Open only generated daily report files."""
+    """Allow users to open only their own generated daily reports."""
 
     if (
-        not filename.startswith("daily_report_")
+        filename != secure_filename(filename)
+        or not filename.startswith("daily_report_")
         or not filename.endswith(".html")
     ):
         abort(404)
 
-    return send_from_directory(REPORT_DIRECTORY, filename)
+    if current_user.is_admin:
+        report_directory = REPORT_DIRECTORY
+    else:
+        report_directory = (
+            REPORT_DIRECTORY / "users" / str(int(current_user.id))
+        )
+
+    return send_from_directory(report_directory, filename)
 
 
 
-@app.context_processor
-def inject_auth_context():
-    return {"current_user": current_user, "csrf_token": generate_csrf}
-
-@app.route("/health")
+@app.route("/health", methods=["GET"])
 def health():
-    return {"status": "ok"}
-
-
-if __name__ == "__main__":
-    app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=False,
-    )
+    """Public health-check endpoint."""
+    return {"status": "ok"}, 200

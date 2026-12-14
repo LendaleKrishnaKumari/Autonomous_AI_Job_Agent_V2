@@ -3,10 +3,8 @@ Job Filtering Configuration
 Rules for determining which jobs qualify for further processing.
 """
 
-# Minimum acceptable job match score
 MINIMUM_MATCH_SCORE = 40
 
-# Experience categories we want to accept
 ALLOWED_EXPERIENCE_LEVELS = [
     "entry-level",
     "fresher",
@@ -15,8 +13,13 @@ ALLOWED_EXPERIENCE_LEVELS = [
     "intern",
 ]
 
-# Enable or disable duplicate job filtering
 REMOVE_DUPLICATES = True
-
-# Reject jobs with missing titles or descriptions
 REJECT_EMPTY_JOBS = True
+
+# Optional configurable exclusions. Keep empty until the user
+# chooses specific companies, keywords, or role types to exclude.
+BLACKLIST_KEYWORDS = []
+
+# Additional job-title keywords accepted as relevant roles.
+# These never override seniority or experience exclusions.
+WHITELIST_TITLE_KEYWORDS = []

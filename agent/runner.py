@@ -226,3 +226,143 @@ def run_agent(dry_run=None):
         )
 
         raise
+
+
+def run_agent_for_user(user_id):
+    """
+    Execute a dry-run workflow for one authenticated user.
+
+    This function never sends application emails or report emails.
+    """
+    setup_logging()
+    settings.validate_settings()
+    db_manager.init_db()
+
+    try:
+        normalized_user_id = int(user_id)
+    except (TypeError, ValueError):
+        raise ValueError("A valid user ID is required.")
+
+    if normalized_user_id <= 0:
+        raise ValueError("A valid positive user ID is required.")
+
+    user = auth_manager.get_user_by_id(normalized_user_id)
+
+    if user is None or not user.is_active:
+        raise PermissionError("User account is missing or inactive.")
+
+    timezone = ZoneInfo(settings.TIMEZONE)
+    started_at = datetime.now(timezone).isoformat()
+
+    run_id = db_manager.start_run(user_id=normalized_user_id)
+
+    initial_state = {
+        "run_id": run_id,
+        "run_status": "running",
+        "started_at": started_at,
+        "dry_run": True,
+        "user_id": normalized_user_id,
+        "memory": {},
+        "memory_summary": "",
+        "raw_jobs": [],
+        "filtered_jobs": [],
+        "scored_jobs": [],
+        "eligible_jobs": [],
+        "applications": [],
+        "application_results": [],
+        "applications_attempted": 0,
+        "email_drafts": [],
+        "sent_emails": [],
+        "emails_sent": 0,
+        "contacts": [],
+        "hr_drip_results": [],
+        "hr_drips_sent": 0,
+        "jobs_scraped": 0,
+        "jobs_filtered": 0,
+        "jobs_analyzed": 0,
+        "jobs_scored": 0,
+        "errors": [],
+        "warnings": [
+            "User-triggered execution is dry-run only.",
+            "Application email sending and report email sending are disabled.",
+        ],
+    }
+
+    logger.info(
+        "Starting user-owned dry run: user_id=%s run_id=%s",
+        normalized_user_id,
+        run_id,
+    )
+
+    try:
+        result = agent_graph.invoke(initial_state)
+
+        errors = result.get("errors", [])
+        status = "completed_with_errors" if errors else "completed"
+        completed_at = datetime.now(timezone).isoformat()
+
+        db_manager.finish_run(
+            run_id=run_id,
+            status=status,
+            jobs_scraped=result.get("jobs_scraped", 0),
+            jobs_filtered=result.get("jobs_filtered", 0),
+            jobs_scored=result.get("jobs_scored", 0),
+            applications_attempted=result.get(
+                "applications_attempted", 0
+            ),
+            emails_sent=0,
+            error_message="; ".join(errors) if errors else None,
+            user_id=normalized_user_id,
+        )
+
+        result["run_id"] = run_id
+        result["user_id"] = normalized_user_id
+        result["run_status"] = status
+        result["started_at"] = started_at
+        result["completed_at"] = completed_at
+        result["dry_run"] = True
+        result["emails_sent"] = 0
+
+        report_path = result.get("report_path")
+
+        if report_path:
+            try:
+                report_html = generate_daily_report(result)
+                Path(report_path).write_text(
+                    report_html,
+                    encoding="utf-8",
+                )
+                result["report_html"] = report_html
+            except Exception as report_error:
+                logger.exception(
+                    "User report update failed for run_id=%s",
+                    run_id,
+                )
+                result.setdefault("warnings", []).append(
+                    f"Final report update failed: {report_error}"
+                )
+
+        logger.info(
+            "User dry run completed: user_id=%s run_id=%s status=%s",
+            normalized_user_id,
+            run_id,
+            status,
+        )
+
+        return result
+
+    except Exception as error:
+        logger.exception(
+            "User dry run failed: user_id=%s run_id=%s",
+            normalized_user_id,
+            run_id,
+        )
+
+        db_manager.finish_run(
+            run_id=run_id,
+            status="failed",
+            error_message=str(error),
+            user_id=normalized_user_id,
+        )
+
+        raise

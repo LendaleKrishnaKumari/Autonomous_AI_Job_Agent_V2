@@ -19,10 +19,17 @@ from agent.nodes.report_nodes import report_node
 logger = logging.getLogger(__name__)
 
 
+def route_after_pre_filter(state: AgentState) -> str:
+    """Skip scoring and application preparation when no jobs remain."""
+    if state.get("pre_filtered_jobs"):
+        return "continue"
+    return "skip_to_hr_drip"
+
+
 def build_agent_graph():
     workflow = StateGraph(AgentState)
 
-    # Register all ten workflow nodes.
+    # Register all eleven workflow nodes.
     workflow.add_node("load_memory", load_memory)
     workflow.add_node("load_profile", load_profile_node)
     workflow.add_node("scrape", scrape_jobs_node)
@@ -40,7 +47,14 @@ def build_agent_graph():
     workflow.add_edge("load_memory", "load_profile")
     workflow.add_edge("load_profile", "scrape")
     workflow.add_edge("scrape", "pre_filter")
-    workflow.add_edge("pre_filter", "score")
+    workflow.add_conditional_edges(
+        "pre_filter",
+        route_after_pre_filter,
+        {
+            "continue": "score",
+            "skip_to_hr_drip": "hr_drip",
+        },
+    )
     workflow.add_edge("score", "filter")
     workflow.add_edge("filter", "apply")
     workflow.add_edge("apply", "email")

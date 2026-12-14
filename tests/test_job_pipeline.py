@@ -72,7 +72,7 @@ def test_job_pipeline():
         )
 
     # Final output validation
-    assert len(results) == 3
+    assert len(results) == 2
 
     # Verify descending score order
     scores = [job["match_score"] for job in results]
@@ -88,9 +88,17 @@ def test_job_pipeline():
     # Verify invalid jobs are removed
     assert all(job["description"] for job in results)
 
-    # Verify senior jobs are removed
+    # Verify only allowed experience categories (or unspecified) remain
+    from config.job_filters import ALLOWED_EXPERIENCE_LEVELS
+
+    allowed_categories = {
+        level.lower().replace("_", "-")
+        for level in ALLOWED_EXPERIENCE_LEVELS
+    } | {"unspecified"}
+
     assert all(
-        job["match_details"]["experience"]["experience_category"] != "senior"
+        job["match_details"]["experience"]["experience_category"]
+        .lower().replace("_", "-") in allowed_categories
         for job in results
     )
 

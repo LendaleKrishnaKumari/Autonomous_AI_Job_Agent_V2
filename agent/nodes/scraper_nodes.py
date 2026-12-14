@@ -6,11 +6,18 @@ from config.settings import (
     HTML_JOB_SELECTORS,
     PLAYWRIGHT_JOB_LISTING_URL,
     PLAYWRIGHT_JOB_SELECTORS,
+    YOUTH4WORK_ENABLED,
+    YOUTH4WORK_QUERIES,
+    YOUTH4WORK_CITIES,
+    YOUTH4WORK_TYPES,
+    YOUTH4WORK_MAX_PAGES,
+    YOUTH4WORK_MAX_REQUESTS,
 )
 
 from scrapers.remoteok_scraper import RemoteOKScraper
 from scrapers.arbeitnow_scraper import ArbeitnowScraper
 from scrapers.remotive_scraper import RemotiveScraper
+from scrapers.youth4work_scraper import Youth4workScraper
 from scrapers.html_job_scraper import HTMLJobScraper
 from scrapers.playwright_job_scraper import PlaywrightJobScraper
 
@@ -25,6 +32,18 @@ def scrape_jobs_node(state: dict) -> dict:
         ("Arbeitnow", ArbeitnowScraper),
         ("Remotive", RemotiveScraper),
     ]
+
+    if YOUTH4WORK_ENABLED:
+        scrapers.append((
+            "Youth4work",
+            lambda: Youth4workScraper(
+                queries=YOUTH4WORK_QUERIES,
+                cities=YOUTH4WORK_CITIES,
+                job_types=YOUTH4WORK_TYPES,
+                max_pages=YOUTH4WORK_MAX_PAGES,
+                max_requests=YOUTH4WORK_MAX_REQUESTS,
+            ),
+        ))
 
     if HTML_JOB_LISTING_URL:
         scrapers.append((
