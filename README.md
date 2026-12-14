@@ -211,8 +211,8 @@ The database is initialized and managed through the database management module.
 ### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/LendaleKrishnaKumari/Autonomous_AI_Job_Application_Agent.git
-cd Autonomous_AI_Job_Application_Agent
+git clone https://github.com/LendaleKrishnaKumari/Autonomous_AI_Job_Agent_V2.git
+cd Autonomous_AI_Job_Agent_V2
 ```
 
 The repository is hosted on GitHub.
@@ -433,7 +433,7 @@ Always test using dry-run mode before enabling any external action.
 
 ## 17. Project Status
 
-**Development status:** Feature implementation and integration testing completed for the current development milestone. Final assignment compliance review and submission documentation are in progress.
+**Project status:** V2 is deployed on Render and the owner has verified the main user-facing workflows, including administrator login, user registration and login, Job Explorer, job details, dashboard, and application pages. The local test suite was reported by the project owner as 772 passing tests; rerun the suite against the current checkout to independently verify.
 
 ## 18. Screenshots
 
@@ -447,108 +447,62 @@ Always test using dry-run mode before enabling any external action.
 ![Emails Page](emails_page.png)
 
 ### Execution Logs
-![Logs Page](logs_page.png)
+![Log## 19. Render Deployment (V2)
 
-### Generated Reports
-![Reports Page](reports_page.png)
-
-### Application Tracking
-![Applications Page](applications_page.png)
-
-
-
-## 19. Legacy Deployment Reference
-
-**Important for Workspace V2:** The Render and Supabase details in this section describe the previously deployed environment. The current Workspace V2 working copy has not been deployed and has no Git remote configured. Do not treat the legacy hosted dashboard or database as the live deployment of this V2 workspace.
-
-The earlier Flask monitoring dashboard was deployed using Render.
+The V2 application is deployed as a Render Web Service.
 
 ### Live Application
 
 - **Platform:** Render
-- **Service:** autonomous-ai-job-agent
-- **Deployment Type:** Free Web Service
-- **Python Version:** 3.13.17
-- **Branch:** main
+- **Service:** `autonomous-ai-job-agent-v2`
+- **Repository:** [Autonomous_AI_Job_Agent_V2](https://github.com/LendaleKrishnaKumari/Autonomous_AI_Job_Agent_V2)
+- **Branch:** `main`
+- **Live Application:** https://autonomous-ai-job-agent-v2.onrender.com
 
-**Live Dashboard:** https://autonomous-ai-job-agent-j70e.onrender.com/
+### Render Configuration
 
-**Health Check:** https://autonomous-ai-job-agent-j70e.onrender.com/health
+Build command:
 
-### Deployment Configuration
-
-Build Command: `pip install -r requirements.txt`
-
-Start Command: `gunicorn dashboard.app:app --workers 1 --threads 2 --timeout 120 --bind 0.0.0.0:$PORT`
-
-### Hosted Dashboard Modules
-
-- Overview and execution performance
-- Stored jobs
-- Application email records and HR follow-up drafts
-- Recent execution logs
-- Daily reports
-- Application lifecycle management
-
-### Free-Tier Limitations
-
-- The free Render instance spins down after inactivity.
-- The first request after inactivity may take approximately 50 seconds or longer.
-- The free instance does not include persistent disks. SQLite data and generated files may be lost after restarts or redeployments.
-- The hosted dashboard uses a separate database from the local development environment.
-- The complete job-processing workflow remains in the local development environment.
-
-## 20. Legacy Database Backup and Restoration
-
-This section documents the Supabase backup and restoration setup for the earlier Render deployment. It is not an instruction to upload or restore the current Workspace V2 database. Do not run these commands against V2 unless its deployment and database migration plan has been explicitly approved.
-
-### Backup Architecture
-
-- The local SQLite database is backed up using Python's SQLite backup API.
-- The backup utility validates database integrity and required database tables.
-- Validated snapshots are uploaded to a private Supabase Storage bucket.
-- Existing snapshots are updated using the upload upsert operation.
-- Render restores the database snapshot during application startup when restoration is enabled.
-
-### Create and Upload a Database Backup
-
-Run the following command from the project root:
-
-```powershell
-python -m tools.backup_and_upload_database
+```bash
+pip install -r requirements.txt
 ```
 
-The utility:
-1. Creates a consistent SQLite database snapshot.
-2. Validates database integrity and required tables.
-3. Uploads the snapshot to Supabase Storage.
-4. Reports the upload status and SHA256 checksum.
+Start command:
 
-### Environment Variables
+```bash
+python scripts/initialize_render_db.py && gunicorn dashboard.app:app
+```
 
-Configure the following variables in the deployment environment:
+The startup initializer creates the application and authentication databases, bootstraps the configured administrator when needed, and applies the multi-user, user-job-score, and run-ownership migrations.
 
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY`
-- `RESTORE_DATABASE_FROM_SUPABASE=true`
+### Required Deployment Configuration
 
-Never expose or commit Supabase credentials.
+Configure environment variables in the Render dashboard. Never commit secret values to the repository.
 
-### Render Database Restoration
+| Variable | Purpose |
+|---|---|
+| `FLASK_SECRET_KEY` | Strong Flask session-signing secret (use at least 32 characters) |
+| `ADMIN_EMAIL` | Email address for the configured administrator |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Initial administrator password; keep private |
+| `ADMIN_BOOTSTRAP_TOKEN` | Bootstrap authorization token; keep private |
+| `GEMINI_API_KEY` | Optional API key required for Gemini-powered features |
+| `DRY_RUN` | Keep `true while validating the deployment |
+| `ENABLE_EMAIL_SENDING` | Keep `false` unless external email sending is deliberately configured |
+| `ENABLE_REPORT_EMAIL` | Keep `false` unless report delivery is deliberately configured |
 
-When the Render service starts, the application checks the restoration configuration and downloads the latest database snapshot from Supabase Storage.
+The bootstrap password and token are used only to create the administrator when the configured account does not already exist as an active administrator. Keep them in Render's environment configuration if the ephemeral database may be recreated; do not share or commit them.
 
-The downloaded database is validated before replacing the hosted SQLite database.
+## 20. Deployment Limitations and Safety
 
-After uploading a new snapshot, restart the Render service to load the updated database.
+- The current deployment uses Render's free web-service instance. It can spin down after inactivity, so the first request after an idle period may take around 50 seconds or longer.
+- The deployment uses SQLite on the Render instance's filesystem and does not have a persistent disk configured. **User accounts, jobs, applications, and other runtime data may be lost when the instance is replaced or its ephemeral filesystem is reset.** This deployment is suitable for a temporary demonstration, not reliable long-term data retention.
+- The free service may restart or be redeployed. Do not treat the hosted SQLite database as a durable backup.
+- Keep `DRY_RUN=true`, `ENABLE_EMAIL_SENDING=false`, and `ENABLE_REPORT_EMAIL=false` for safe demonstration unless the external actions have been separately configured and intentionally approved.
+- Gemini-powered analysis requires a valid `GEMINI_API_KEY`. The dashboard and authentication can be available even when optional AI integrations are not configured.
+- Live external job application submission is not enabled. Application preparation is for review and tracking; it does not submit forms to external job portals.
+- Generated email drafts should be reviewed. External email sending remains disabled by default.
 
-### Storage and Deployment Considerations
-
-- Supabase Storage provides persistent snapshot storage.
-- Render Free Web Services do not provide persistent local disks.
-- The hosted dashboard displays the latest successfully restored snapshot.
-- Local database changes are not automatically synchronized with the hosted database.
-- Regular backups are recommended to preserve updated job and application records.
+For a persistent production deployment, configure durable database storage and a backup strategy before relying on hosted accounts or application records.
 
 ## Candidate Workspace UI update
 
